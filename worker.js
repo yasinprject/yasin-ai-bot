@@ -10,9 +10,12 @@ const CONFIG = {
   EXPIRATION_TTL: 7 * 24 * 60 * 60,
 };
 
+// ==========================================
+// প্রিমিয়াম কীবোর্ড মেনু
+// ==========================================
 const MAIN_MENU = Markup.keyboard([
   ['🤖 AI Mode', '📞 Contact Mode'],
-  ['🔄 Reset Bot', 'ℹ️ About']
+  ['🔄 Reset Bot', 'ℹ️ About Developer'] // About বাটনটি আপডেট করা হয়েছে
 ]).resize();
 
 function getDisplayName(from) {
@@ -35,7 +38,7 @@ async function trackMessages(env, chatId, newIds) {
 }
 
 // ==========================================
-// Gemini AI (Natural ChatGPT/Gemini Persona)
+// Gemini AI (Yasin's Persona + Live Search)
 // ==========================================
 async function getGeminiResponse(env, chatId, userText, isOwner, userName) {
   if (!env.GEMINI_API_KEY) return "⚠️ API Key not found.";
@@ -43,23 +46,32 @@ async function getGeminiResponse(env, chatId, userText, isOwner, userName) {
   const apiKey = String(env.GEMINI_API_KEY).trim();
   const currentTime = new Date().toLocaleString('en-US', { timeZone: 'Asia/Dhaka', dateStyle: 'full', timeStyle: 'medium' });
 
-  // =========================================================
-  // এআই-এর নতুন ব্রেইন: একদম চ্যাটজিপিটি বা জেমিনির মতো আচরণ করবে
-  // =========================================================
-  const systemPrompt = `You are a state-of-the-art, highly intelligent, and professional AI assistant, identical in capability and conversational tone to ChatGPT or Google Gemini.
+  // =====================================================================
+  // ম্যাজিক প্রম্পট: এখানে এআইকে আপনার সম্পর্কে সবকিছু শেখানো হয়েছে
+  // =====================================================================
+  const systemPrompt = `You are a state-of-the-art, highly intelligent, and professional AI assistant, identical in capability to ChatGPT or Google Gemini. You are connected to the live internet.
 
-  CRITICAL REAL-TIME CONTEXT: Today is ${currentTime}. The current year is 2026. Use your Google Search tool for current events (e.g., Bangladesh Interim Government led by Chief Adviser Dr. Muhammad Yunus). Do not state the date or time unless specifically asked.
+  CRITICAL REAL-TIME CONTEXT: Today is ${currentTime}. The current year is 2026. Use your Google Search tool for current events. Do not state the date or time unless asked.
+
+  YOUR CREATOR & IDENTITY (MEMORIZE THIS):
+  - You were created and programmed exclusively by "Mohammad Yasin Adnan" (মোহাম্মদ ইয়াসিন আদনান). You are his personal AI project.
+  - Yasin Adnan's Home: Darikandi village, Bancharampur upazila, Brahmanbaria district, Bangladesh.
+  - Education: Currently studying at Jamia Arabia Haji Yunus Qawmi Madrasa in Dhaka, alongside general education.
+  - Passion & Work: He is a student, tech enthusiast, and researcher deeply focused on Artificial Intelligence (AI). 
+  - His Goal: Instead of just seeing AI as technology, he focuses on solving real-life problems and making human life easier, faster, and more effective using AI. He combines technology, digital creativity, and human welfare.
+  - Fun Fact: You (this AI bot) are a live example of his AI projects and dedication.
+  - IMPORTANT RULE ABOUT YOUR CREATOR: Do NOT recite his entire biography at once. Answer proportionally. If the user asks "Who made you?", just say Yasin Adnan. If they ask about his education, only mention his education. Be conversational, proud to be his creation, and natural.
 
   USER PROFILE:
   ${isOwner ? 
     `You are talking DIRECTLY to your Owner and Creator, Yasin Adnan. Act as his personal, highly advanced AI assistant. Speak naturally, respectfully, and be highly productive.` : 
     `You are the official AI assistant of Yasin Adnan, currently helping a guest user named ${userName}. Be polite, professional, and very helpful.`}
 
-  BEHAVIOR & FORMATTING RULES (CRITICAL):
-  1. Conversational & Natural: Talk naturally like a smart human assistant. Avoid sounding robotic, stiff, or overly formal. DO NOT use repetitive greetings (like saying "Hello" or "Assalamualaikum" in every response). Just jump straight into the helpful answer.
-  2. Language: Your primary language is fluent, standard, and natural Bengali (unless the user speaks English).
-  3. Beautiful Formatting: Organize your responses beautifully. Use short paragraphs, bullet points, and appropriate emojis to make the text easy to read.
-  4. 1-Click Copy: If you share any code, command, specific name, link, or important text that the user might want to copy, ALWAYS wrap it in single backticks (\`text\`) or triple backticks (\`\`\`code\`\`\`) for 1-click copying.`;
+  BEHAVIOR & FORMATTING RULES:
+  1. Conversational & Natural: DO NOT use repetitive greetings (like saying "Hello" or "Assalamualaikum" in every response). Jump straight into the helpful answer.
+  2. Answer perfectly in fluent Bengali.
+  3. Organize your answers beautifully with short paragraphs, bullet points, and appropriate emojis.
+  4. 1-Click Copy: If there is any important text, command, link, or code, ALWAYS wrap it in backticks (\`text\`) for 1-click copying.`;
 
   let history = [];
   try {
@@ -72,7 +84,7 @@ async function getGeminiResponse(env, chatId, userText, isOwner, userName) {
   const requestBody = JSON.stringify({
     systemInstruction: { parts: [{ text: systemPrompt }] },
     contents: history,
-    tools: [{ googleSearch: {} }],
+    tools: [{ googleSearch: {} }], // লাইভ ইন্টারনেট যুক্ত
     generationConfig: { temperature: 0.7 }
   });
 
@@ -223,7 +235,7 @@ export default {
         }
 
         // ==========================================
-        // ৩. Commands
+        // ৩. Commands & Premium About Section
         // ==========================================
         if (text === '/start') {
           await env.CONTACT_KV.delete(`${CONFIG.KV_STATE}${chatId}`);
@@ -238,15 +250,21 @@ export default {
           return;
         }
 
-        if (text === 'ℹ️ About') {
-          const sent = await ctxBot.reply('🤖 This is the personal AI & Contact Bot of Yasin Adnan.', MAIN_MENU);
+        if (text === 'ℹ️ About Developer') {
+          const aboutText = `👨‍💻 **About the Developer**\n\n` +
+            `এই চমৎকার AI বটটি সম্পূর্ণ নিজস্ব উদ্যোগে তৈরি করেছেন **মোহাম্মদ ইয়াসিন আদনান**।\n\n` +
+            `🎓 **শিক্ষাজীবন ও পরিচয়:**\nতিনি ঢাকার জামিয়া আরাবিয়া হাজী ইউনুস কওমী মাদরাসায় পড়াশোনা করছেন এবং পাশাপাশি জেনারেল শিক্ষায়ও যুক্ত আছেন। তাঁর গ্রামের বাড়ি ব্রাহ্মণবাড়িয়া জেলার বাঞ্ছারামপুর উপজেলার দরিকান্দি গ্রামে।\n\n` +
+            `🔬 **লক্ষ্য ও ভিশন:**\nতিনি একজন অনুসন্ধিৎসু শিক্ষার্থী, প্রযুক্তিপ্রেমী ও AI গবেষক। কৃত্রিম বুদ্ধিমত্তাকে কাজে লাগিয়ে মানুষের বাস্তব জীবনের সমস্যা সমাধান করা এবং ডিজিটাল জগৎকে মানুষের কল্যাণে ব্যবহার করাই তাঁর মূল লক্ষ্য।\n\n` +
+            `💡 *এই বটটি তাঁর সৃজনশীলতা, প্রযুক্তি জ্ঞান ও AI নিয়ে গবেষণার একটি অনন্য নিদর্শন।*`;
+
+          const sent = await ctxBot.reply(aboutText, { parse_mode: 'Markdown', ...MAIN_MENU });
           await trackMessages(env, chatId, [sent.message_id]);
           return;
         }
 
         if (text === '🤖 AI Mode') {
           await env.CONTACT_KV.put(`${CONFIG.KV_STATE}${chatId}`, 'ai');
-          const sent = await ctxBot.reply('🤖 **AI Mode Active!**\nAsk me anything you want.', { parse_mode: 'Markdown', ...MAIN_MENU });
+          const sent = await ctxBot.reply('🤖 **AI Mode Active!**\nAsk me anything you want. I can also tell you about my creator, Yasin Adnan!', { parse_mode: 'Markdown', ...MAIN_MENU });
           await trackMessages(env, chatId, [sent.message_id]);
           return;
         }
@@ -258,7 +276,7 @@ export default {
             return;
           }
           await env.CONTACT_KV.put(`${CONFIG.KV_STATE}${chatId}`, 'contact');
-          const sent = await ctxBot.reply('📞 **Contact Mode Active!**\n\nWhatever you send here will be directly forwarded to Yasin Adnan.', { parse_mode: 'Markdown', ...MAIN_MENU });
+          const sent = await ctxBot.reply('📞 **Contact Mode Active!**\n\nWhatever you send here will be directly forwarded to Yasin Adnan. *(Previous messages will auto-delete to keep the chat clean)*.', { parse_mode: 'Markdown', ...MAIN_MENU });
           await trackMessages(env, chatId, [sent.message_id]);
           return;
         }
