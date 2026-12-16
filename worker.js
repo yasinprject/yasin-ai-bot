@@ -86,7 +86,6 @@ async function getGeminiResponse(env, chatId, userText, isOwner, userName) {
   const requestBody = JSON.stringify({
     systemInstruction: { parts: [{ text: systemPrompt }] },
     contents: history,
-    tools: [{ googleSearch: {} }], // লাইভ ইন্টারনেট যুক্ত
     generationConfig: { temperature: 0.7 }
   });
 
