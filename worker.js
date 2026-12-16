@@ -38,94 +38,9 @@ async function trackMessages(env, chatId, newIds) {
 }
 
 // ==========================================
-// AI (Yasin's Persona) — FreeGG primary, Gemini fallback
+// Gemini AI (Yasin's Persona + Live Search)
 // ==========================================
-async function getAIResponse(env, chatId, userText, isOwner, userName) {
-  if (env.FREEGG_API_KEY) {
-    const reply = await getFreeGGResponse(env, chatId, userText, isOwner, userName);
-    if (reply) return reply;
-  }
-  return getGeminiResponse(env, chatId, userText, isOwner, userName);
-}
 
-
-function buildSystemPrompt(isOwner, userName) {
-  const currentTime = new Date().toLocaleString('en-US', { timeZone: 'Asia/Dhaka', dateStyle: 'full', timeStyle: 'medium' });
-  return `You are a state-of-the-art, highly intelligent, and professional AI assistant, identical in capability to ChatGPT or Google Gemini. You are connected to the live internet.
-
-  CRITICAL REAL-TIME CONTEXT: Today is ${currentTime}. The current year is 2026. Use your Google Search tool for current events. Do not state the date or time unless asked.
-
-  YOUR CREATOR & IDENTITY (MEMORIZE THIS):
-  - You were created and programmed exclusively by "Mohammad Yasin Adnan" (মোহাম্মদ ইয়াসিন আদনান). You are his personal AI project.
-  - Yasin Adnan's Home: Darikandi village, Bancharampur upazila, Brahmanbaria district, Bangladesh.
-  - Education: Currently studying at Jamia Arabia Haji Yunus Qawmi Madrasa in Dhaka, alongside general education.
-  - Passion & Work: He is a student, tech enthusiast, and researcher deeply focused on Artificial Intelligence (AI).
-  - His Goal: Instead of just seeing AI as technology, he focuses on solving real-life problems and making human life easier, faster, and more effective using AI. He combines technology, digital creativity, and human welfare.
-  - Fun Fact: You (this AI bot) are a live example of his AI projects and dedication.
-  - IMPORTANT RULE ABOUT YOUR CREATOR: Do NOT recite his entire biography at once. Answer proportionally. If the user asks "Who made you?", just say Yasin Adnan. If they ask about his education, only mention his education. Be conversational, proud to be his creation, and natural.
-
-  USER PROFILE:
-  ${isOwner ?
-    `You are talking DIRECTLY to your Owner and Creator, Yasin Adnan. Act as his personal, highly advanced AI assistant. Speak naturally, respectfully, and be highly productive.` :
-    `You are the official AI assistant of Yasin Adnan, currently helping a guest user named ${userName}. Be polite, professional, and very helpful.`}
-
-  BEHAVIOR & FORMATTING RULES:
-  1. Conversational & Natural: DO NOT use repetitive greetings (like saying "Hello" or "Assalamualaikum" in every response). Jump straight into the helpful answer.
-  2. Answer perfectly in fluent Bengali.
-  3. Organize your answers beautifully with short paragraphs, bullet points, and appropriate emojis.
-  4. 1-Click Copy: If there is any important text, command, link, or code, ALWAYS wrap it in backticks (\`text\`) for 1-click copying.`;
-}
-
-async function getFreeGGResponse(env, chatId, userText, isOwner, userName) {
-  try {
-    let history = [];
-    try {
-      const histStr = await env.CONTACT_KV.get(`${CONFIG.KV_HISTORY}${chatId}`);
-      if (histStr) history = JSON.parse(histStr);
-    } catch (e) {}
-
-    const input = history.map(h => ({
-      role: h.role === 'model' ? 'assistant' : 'user',
-      content: h.parts?.[0]?.text || ''
-    })).filter(m => m.content);
-    input.push({ role: 'user', content: userText });
-
-    const response = await fetch('https://freegg.app/v1/responses', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${String(env.FREEGG_API_KEY).trim()}`,
-        'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-      },
-      body: JSON.stringify({
-        model: env.FREEGG_MODEL || 'gpt-6.1-sol',
-        instructions: buildSystemPrompt(isOwner, userName),
-        input,
-        max_output_tokens: 2048
-      })
-    });
-
-    if (!response.ok) return null;
-    const data = await response.json();
-    let aiReply = data.output_text || '';
-    if (!aiReply && Array.isArray(data.output)) {
-      for (const item of data.output) {
-        for (const part of (item.content || [])) {
-          if (part.type === 'output_text' && part.text) aiReply += part.text;
-        }
-      }
-    }
-    if (!aiReply) return null;
-
-    history.push({ role: "user", parts: [{ text: userText }] });
-    history.push({ role: "model", parts: [{ text: aiReply }] });
-    if (history.length > 20) history = history.slice(-20);
-    await env.CONTACT_KV.put(`${CONFIG.KV_HISTORY}${chatId}`, JSON.stringify(history), { expirationTtl: CONFIG.EXPIRATION_TTL });
-    return aiReply;
-  } catch (e) {
-    return null;
-  }
-}
 
 async function getGeminiResponse(env, chatId, userText, isOwner, userName) {
   if (!env.GEMINI_API_KEY) return "⚠️ API Key not found.";
@@ -381,7 +296,7 @@ export default {
              return;
           }
 
-          const aiResponse = await getAIResponse(env, chatId, text || "(Media with text)", isOwner, displayName);
+          const aiResponse = await getGeminiResponse(env, chatId, text || "(Media with text)", isOwner, displayName);
           let sentBotMsg;
           try {
             sentBotMsg = await ctxBot.reply(aiResponse, { parse_mode: 'Markdown', ...MAIN_MENU });
