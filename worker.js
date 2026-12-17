@@ -86,13 +86,12 @@ async function getGeminiResponse(env, chatId, userText, isOwner, userName) {
   const requestBody = JSON.stringify({
     systemInstruction: { parts: [{ text: systemPrompt }] },
     contents: history,
-    generationConfig: { temperature: 0.7 }
+    generationConfig: { temperature: 0.7, maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'low' } }
   });
 
   const modelsToTry = [
-    'gemini-3.8-flash',
     'gemini-3.5-flash-lite',
-    'gemini-flash-latest',
+    'gemini-3.8-flash',
     'gemini-3.1-flash-lite'
   ];
 
@@ -113,7 +112,7 @@ async function getGeminiResponse(env, chatId, userText, isOwner, userName) {
         
         if (aiReply) {
           history.push({ role: "model", parts: [{ text: aiReply }] });
-          if (history.length > 20) history = history.slice(-20);
+          if (history.length > 12) history = history.slice(-12);
           await env.CONTACT_KV.put(`${CONFIG.KV_HISTORY}${chatId}`, JSON.stringify(history), { expirationTtl: CONFIG.EXPIRATION_TTL });
           return aiReply;
         }
