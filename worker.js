@@ -40,6 +40,20 @@ function mainMenu(isOwner, settings) {
 }
 const backBtn = Markup.inlineKeyboard([[Markup.button.callback('⬅️ মূল মেনু', 'menu_home')]]);
 
+function replyMenu(isOwner, settings) {
+  if (isOwner) return Markup.keyboard([['👑 অ্যাডমিন প্যানেল', '🤖 AI']]).resize().persistent();
+  const f = settings?.features || {};
+  const btns = ['🤖 AI'];
+  if (f.tutorials !== false) btns.push('📚 টিউটোরিয়াল');
+  if (f.giveaway !== false) btns.push('🎁 গিভওয়ে');
+  if (f.links !== false) btns.push('🔗 লিংকসমূহ');
+  if (f.contact !== false) btns.push('📩 যোগাযোগ');
+  if (f.about !== false) btns.push('ℹ️ আমার সম্পর্কে');
+  const rows = [];
+  for (let i = 0; i < btns.length; i += 2) rows.push(btns.slice(i, i + 2));
+  return Markup.keyboard(rows).resize().persistent();
+}
+
 function welcomeText(name, isOwner) {
   return isOwner
     ? `👑 <b>স্বাগতম, Yasin Adnan!</b>\n\nতোমার হাব বট প্রস্তুত। নিচের মেনু থেকে সব পরিচালনা করো।`
@@ -431,11 +445,13 @@ export default {
               { parse_mode: 'HTML' }).catch(() => {});
           }
           await env.CONTACT_KV.delete(`${K.STATE}${chatId}`);
-          return ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...mainMenu(isOwner, settings) });
+          await ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...replyMenu(isOwner, settings) });
+          return ctxBot.reply('👇', mainMenu(isOwner, settings));
         }
         if (text === '/menu') {
           await env.CONTACT_KV.delete(`${K.STATE}${chatId}`);
-          return ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...mainMenu(isOwner, settings) });
+          await ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...replyMenu(isOwner, settings) });
+          return ctxBot.reply('👇', mainMenu(isOwner, settings));
         }
         if (text === '/admin' && isOwner) {
           return ctxBot.reply('👑 অ্যাডমিন প্যানেল খুলতে নিচের বাটনে চাপ দাও 👇',
@@ -447,6 +463,57 @@ export default {
           return ctxBot.reply(g.text, { parse_mode: 'HTML', ...g.keyboard });
         }
         await registerUser(from);
+
+        const kbMap = { '👑 অ্যাডমিন প্যানেল': 'admin_home', '🤖 AI': 'menu_ai', '📚 টিউটোরিয়াল': 'menu_tutorials',
+          '🎁 গিভওয়ে': 'menu_giveaway', '🔗 লিংকসমূহ': 'menu_links', '📩 যোগাযোগ': 'menu_contact', 'ℹ️ আমার সম্পর্কে': 'menu_about' };
+        if (kbMap[text]) {
+          // simulate callback by sending the same content
+          const fake = { ...ctxBot, callbackQuery: { data: kbMap[text] }, from, chat: msg.chat,
+            answerCbQuery: async () => {} };
+          // reuse: directly handle common ones
+          if (kbMap[text] === 'menu_ai') {
+            await env.CONTACT_KV.put(`${K.STATE}${chatId}`, 'ai');
+            return ctxBot.reply('🤖 <b>AI মোড চালু!</b>\nযেকোনো প্রশ্ন করো।', { parse_mode: 'HTML', ...backBtn });
+          }
+          if (kbMap[text] === 'admin_home' && isOwner) {
+            return ctxBot.reply('👑 অ্যাডমিন প্যানেল খুলতে চাপ দাও 👇',
+              Markup.inlineKeyboard([[Markup.button.callback('👑 অ্যাডমিন প্যানেল', 'admin_home')]]));
+          }
+          if (kbMap[text] === 'menu_about') return ctxBot.reply(ABOUT_TEXT, { parse_mode: 'HTML', ...backBtn });
+          if (kbMap[text] === 'menu_contact' && !isOwner) {
+            await env.CONTACT_KV.put(`${K.STATE}${chatId}`, 'contact');
+            return ctxBot.reply('📩 <b>যোগাযোগ মোড</b>\n\nযা লিখবে তা সরাসরি Yasin Adnan-এর কাছে যাবে।', { parse_mode: 'HTML', ...backBtn });
+          }
+          if (kbMap[text] === 'menu_tutorials') {
+            const tuts = await kvGet(env, K.TUTORIALS, []);
+            if (!tuts.length) return ctxBot.reply('📚 এখনো কোনো টিউটোরিয়াল যোগ হয়নি। শীঘ্রই আসছে!', backBtn);
+            const rows = tuts.map(t => [Markup.button.url(`📖 ${t.title}`, t.url)]);
+            rows.push([Markup.button.callback('⬅️ মূল মেনু', 'menu_home')]);
+            return ctxBot.reply('📚 <b>টিউটোরিয়ালসমূহ</b> 👇', { parse_mode: 'HTML', ...Markup.inlineKeyboard(rows) });
+          }
+          if (kbMap[text] === 'menu_links') {
+            const links = await kvGet(env, K.LINKS, []);
+            if (!links.length) return ctxBot.reply('🔗 এখনো কোনো লিংক যোগ হয়নি।', backBtn);
+            const rows = links.map(l => [Markup.button.url(`🔗 ${l.name}`, l.url)]);
+            rows.push([Markup.button.callback('⬅️ মূল মেনু', 'menu_home')]);
+            return ctxBot.reply('🔗 <b>আমার সব লিংক এক জায়গায়</b> 👇', { parse_mode: 'HTML', ...Markup.inlineKeyboard(rows) });
+          }
+          if (kbMap[text] === 'menu_giveaway') {
+            const gws = await kvGet(env, K.GIVEAWAYS, []);
+            const active = gws.filter(g => g.active);
+            if (!active.length) return ctxBot.reply('🎁 এখন কোনো গিভওয়ে চলছে না। চোখ রাখো, শীঘ্রই আসবে!', backBtn);
+            for (const g of active) {
+              const joined = g.participants.includes(chatId);
+              await ctxBot.reply(`🎁 <b>${esc(g.title)}</b>\n\n👥 অংশগ্রহণকারী: ${g.participants.length} জন\n` +
+                (joined ? '✅ তুমি ইতিমধ্যে অংশ নিয়েছো।' : 'অংশ নিতে চাপ দাও 👇'),
+                { parse_mode: 'HTML', ...Markup.inlineKeyboard([
+                  ...(joined ? [] : [[Markup.button.callback('🎉 অংশ নাও', `gw_join_${g.id}`)]]),
+                  [Markup.button.callback('⬅️ মূল মেনু', 'menu_home')],
+                ]) });
+            }
+            return;
+          }
+        }
 
         const mode = await env.CONTACT_KV.get(`${K.STATE}${chatId}`) || 'ai';
         if (mode === 'contact' && !isOwner) {
