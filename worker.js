@@ -116,6 +116,29 @@ function joinGate(settings) {
   };
 }
 
+
+// ===== Auto-clear: previous messages delete when new arrives =====
+async function clearOld(env, bot, chatId, keepIds = []) {
+  const key = `msg_track_${chatId}`;
+  let ids = [];
+  try { const v = await env.CONTACT_KV.get(key); if (v) ids = JSON.parse(v); } catch {}
+  const toDelete = ids.filter(id => !keepIds.includes(id));
+  for (let i = 0; i < toDelete.length; i += 100) {
+    const chunk = toDelete.slice(i, i + 100);
+    try { await bot.telegram.deleteMessages(chatId, chunk); }
+    catch { for (const id of chunk) { try { await bot.telegram.deleteMessage(chatId, id); } catch {} } }
+  }
+  await env.CONTACT_KV.put(key, JSON.stringify(keepIds), { expirationTtl: TTL });
+}
+function wrapReply(env, bot, ctxBot, chatId) {
+  const orig = ctxBot.reply.bind(ctxBot);
+  ctxBot.reply = async (...args) => {
+    const sent = await orig(...args);
+    await clearOld(env, bot, chatId, [sent.message_id]);
+    return sent;
+  };
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method !== 'POST') return new Response('🤖 Yasin Hub Bot is Running!', { status: 200 });
@@ -138,6 +161,7 @@ export default {
         const from = ctxBot.from;
         const chatId = String(ctxBot.chat.id);
         const isOwner = chatId === OWNER_ID;
+        wrapReply(env, bot, ctxBot, chatId);
         await ctxBot.answerCbQuery().catch(() => {});
 
         const banned = await kvGet(env, K.BANNED, []);
@@ -289,6 +313,15 @@ export default {
 
         const banned = await kvGet(env, K.BANNED, []);
         if (!isOwner && banned.includes(chatId)) return;
+        wrapReply(env, bot, ctxBot, chatId);
+        // track user message so it clears with the next exchange
+        try {
+          const key = `msg_track_${chatId}`;
+          const v = await env.CONTACT_KV.get(key);
+          const ids = v ? JSON.parse(v) : [];
+          ids.push(msg.message_id);
+          await env.CONTACT_KV.put(key, JSON.stringify(ids), { expirationTtl: TTL });
+        } catch {}
 
         if (isOwner && msg.reply_to_message) {
           const target = await env.CONTACT_KV.get(`${K.TARGET}${msg.reply_to_message.message_id}`);
