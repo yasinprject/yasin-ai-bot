@@ -28,9 +28,14 @@ function mainMenu(isOwner, settings) {
   if (f.links !== false) btns.push(Markup.button.callback('🔗 আমার লিংকসমূহ', 'menu_links'));
   if (f.contact !== false) btns.push(Markup.button.callback('📩 যোগাযোগ', 'menu_contact'));
   if (f.about !== false) btns.push(Markup.button.callback('ℹ️ আমার সম্পর্কে', 'menu_about'));
+  if (isOwner) {
+    return Markup.inlineKeyboard([
+      [Markup.button.callback('👑 অ্যাডমিন প্যানেল', 'admin_home')],
+      [Markup.button.callback('🤖 AI-এর সাথে কথা বলো', 'menu_ai')],
+    ]);
+  }
   const rows = [];
   for (let i = 0; i < btns.length; i += 2) rows.push(btns.slice(i, i + 2));
-  if (isOwner) rows.unshift([Markup.button.callback('👑 অ্যাডমিন প্যানেল', 'admin_home')]);
   return Markup.inlineKeyboard(rows);
 }
 const backBtn = Markup.inlineKeyboard([[Markup.button.callback('⬅️ মূল মেনু', 'menu_home')]]);
@@ -192,7 +197,7 @@ export default {
           return ctxBot.reply('🤖 <b>AI মোড চালু!</b>\nযেকোনো প্রশ্ন করো।', { parse_mode: 'HTML', ...backBtn });
         }
         if (data === 'menu_contact') {
-          if (isOwner) return ctxBot.reply('💡 তুমিই মালিক! ইউজারের মেসেজে Reply করলেই উত্তর যাবে।');
+          if (isOwner) return ctxBot.reply('💡 তুমিই মালিক! ইউজারের মেসেজে Reply করলেই উত্তর যাবে।', backBtn);
           await env.CONTACT_KV.put(`${K.STATE}${chatId}`, 'contact');
           return ctxBot.reply('📩 <b>যোগাযোগ মোড</b>\n\nযা লিখবে তা সরাসরি Yasin Adnan-এর কাছে যাবে।', { parse_mode: 'HTML', ...backBtn });
         }
