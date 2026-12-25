@@ -176,6 +176,25 @@ export default {
         return isNew;
       }
 
+      async function sendAdminPanel(ctxBot) {
+        const users = await kvGet(env, K.USERS, {});
+        return ctxBot.reply(
+          `👑 <b>অ্যাডমিন প্যানেল</b>\n\n👥 মোট ইউজার: ${Object.keys(users).length}\n` +
+          `🚪 চ্যানেল জয়েন বাধ্যতামূলক: ${settings.forceJoin ? '✅ চালু' : '❌ বন্ধ'}` +
+          (settings.channel ? `\n📢 চ্যানেল: @${esc(settings.channel.replace('@', ''))}` : ''),
+          { parse_mode: 'HTML', ...Markup.inlineKeyboard([
+            [Markup.button.callback('📢 ব্রডকাস্ট', 'admin_broadcast'),
+             Markup.button.callback('📊 পরিসংখ্যান', 'admin_stats')],
+            [Markup.button.callback('📚 টিউটোরিয়াল যোগ', 'admin_add_tut'),
+             Markup.button.callback('🔗 লিংক যোগ', 'admin_add_link')],
+            [Markup.button.callback('🎁 গিভওয়ে তৈরি', 'admin_new_gw'),
+             Markup.button.callback('🏆 বিজয়ী বাছাই', 'admin_draw')],
+            [Markup.button.callback('🎛️ ফিচার নিয়ন্ত্রণ', 'admin_features')],
+            [Markup.button.callback(settings.forceJoin ? '🚪 জয়েন শর্ত বন্ধ করো' : '🚪 জয়েন শর্ত চালু করো', 'admin_toggle_join'),
+             Markup.button.callback('📢 চ্যানেল সেট করো', 'admin_set_channel')],
+          ]) });
+      }
+
       bot.on('callback_query', async (ctxBot) => {
         const data = ctxBot.callbackQuery.data;
         const from = ctxBot.from;
@@ -194,7 +213,7 @@ export default {
         if (data === 'check_join') {
           if (await checkJoin(bot, settings, from.id)) {
             await registerUser(from);
-            return ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...mainMenu(isOwner, settings) });
+            return ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...replyMenu(isOwner, settings) });
           }
           const g2 = joinGate(settings); return ctxBot.reply('❌ এখনো জয়েন করোনি! আগে চ্যানেলে জয়েন করে তারপর চাপ দাও।', g2.keyboard);
         }
@@ -204,7 +223,7 @@ export default {
         }
         if (data === 'menu_home') {
           await env.CONTACT_KV.delete(`${K.STATE}${chatId}`);
-          return ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...mainMenu(isOwner, settings) });
+          return ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...replyMenu(isOwner, settings) });
         }
         if (data === 'menu_ai') {
           await env.CONTACT_KV.put(`${K.STATE}${chatId}`, 'ai');
@@ -262,25 +281,7 @@ export default {
         }
 
         if (!isOwner) return;
-        if (data === 'admin_home') {
-          const users = await kvGet(env, K.USERS, {});
-          return ctxBot.reply(
-            `👑 <b>অ্যাডমিন প্যানেল</b>\n\n👥 মোট ইউজার: ${Object.keys(users).length}\n` +
-            `🚪 চ্যানেল জয়েন বাধ্যতামূলক: ${settings.forceJoin ? '✅ চালু' : '❌ বন্ধ'}` +
-            (settings.channel ? `\n📢 চ্যানেল: @${esc(settings.channel.replace('@', ''))}` : ''),
-            { parse_mode: 'HTML', ...Markup.inlineKeyboard([
-              [Markup.button.callback('📢 ব্রডকাস্ট', 'admin_broadcast'),
-               Markup.button.callback('📊 পরিসংখ্যান', 'admin_stats')],
-              [Markup.button.callback('📚 টিউটোরিয়াল যোগ', 'admin_add_tut'),
-               Markup.button.callback('🔗 লিংক যোগ', 'admin_add_link')],
-              [Markup.button.callback('🎁 গিভওয়ে তৈরি', 'admin_new_gw'),
-               Markup.button.callback('🏆 বিজয়ী বাছাই', 'admin_draw')],
-              [Markup.button.callback('🎛️ ফিচার নিয়ন্ত্রণ', 'admin_features')],
-              [Markup.button.callback(settings.forceJoin ? '🚪 জয়েন শর্ত বন্ধ করো' : '🚪 জয়েন শর্ত চালু করো', 'admin_toggle_join'),
-               Markup.button.callback('📢 চ্যানেল সেট করো', 'admin_set_channel')],
-              [Markup.button.callback('⬅️ মূল মেনু', 'menu_home')],
-            ]) });
-        }
+        if (data === 'admin_home') return sendAdminPanel(ctxBot);
         if (data === 'admin_stats') {
           const users = await kvGet(env, K.USERS, {});
           const today = Object.values(users).filter(u => Date.now() - u.joined < 86400000).length;
@@ -455,10 +456,7 @@ export default {
             { parse_mode: 'HTML', ...replyMenu(isOwner, settings) });
           return w;
         }
-        if (text === '/admin' && isOwner) {
-          return ctxBot.reply('👑 অ্যাডমিন প্যানেল খুলতে নিচের বাটনে চাপ দাও 👇',
-            Markup.inlineKeyboard([[Markup.button.callback('👑 অ্যাডমিন প্যানেল', 'admin_home')]]));
-        }
+        if (text === '/admin' && isOwner) return sendAdminPanel(ctxBot);
 
         if (!isOwner && !(await checkJoin(bot, settings, from.id))) {
           const g = joinGate(settings);
@@ -477,10 +475,7 @@ export default {
             await env.CONTACT_KV.put(`${K.STATE}${chatId}`, 'ai');
             return ctxBot.reply('🤖 <b>AI মোড চালু!</b>\nযেকোনো প্রশ্ন করো।', { parse_mode: 'HTML', ...backBtn });
           }
-          if (kbMap[text] === 'admin_home' && isOwner) {
-            return ctxBot.reply('👑 অ্যাডমিন প্যানেল খুলতে চাপ দাও 👇',
-              Markup.inlineKeyboard([[Markup.button.callback('👑 অ্যাডমিন প্যানেল', 'admin_home')]]));
-          }
+          if (kbMap[text] === 'admin_home' && isOwner) return sendAdminPanel(ctxBot);
           if (kbMap[text] === 'menu_about') return ctxBot.reply(ABOUT_TEXT, { parse_mode: 'HTML', ...backBtn });
           if (kbMap[text] === 'menu_contact' && !isOwner) {
             await env.CONTACT_KV.put(`${K.STATE}${chatId}`, 'contact');
