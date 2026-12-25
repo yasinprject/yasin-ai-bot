@@ -20,16 +20,17 @@ function getDisplayName(from) {
 }
 function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
-function mainMenu(isOwner) {
-  const rows = [
-    [Markup.button.callback('🤖 AI-এর সাথে কথা বলো', 'menu_ai'),
-     Markup.button.callback('📚 টিউটোরিয়াল', 'menu_tutorials')],
-    [Markup.button.callback('🎁 গিভওয়ে', 'menu_giveaway'),
-     Markup.button.callback('🔗 আমার লিংকসমূহ', 'menu_links')],
-    [Markup.button.callback('📩 যোগাযোগ', 'menu_contact'),
-     Markup.button.callback('ℹ️ আমার সম্পর্কে', 'menu_about')],
-  ];
-  if (isOwner) rows.push([Markup.button.callback('👑 অ্যাডমিন প্যানেল', 'admin_home')]);
+function mainMenu(isOwner, settings) {
+  const f = settings?.features || {};
+  const btns = [Markup.button.callback('🤖 AI-এর সাথে কথা বলো', 'menu_ai')];
+  if (f.tutorials !== false) btns.push(Markup.button.callback('📚 টিউটোরিয়াল', 'menu_tutorials'));
+  if (f.giveaway !== false) btns.push(Markup.button.callback('🎁 গিভওয়ে', 'menu_giveaway'));
+  if (f.links !== false) btns.push(Markup.button.callback('🔗 আমার লিংকসমূহ', 'menu_links'));
+  if (f.contact !== false) btns.push(Markup.button.callback('📩 যোগাযোগ', 'menu_contact'));
+  if (f.about !== false) btns.push(Markup.button.callback('ℹ️ আমার সম্পর্কে', 'menu_about'));
+  const rows = [];
+  for (let i = 0; i < btns.length; i += 2) rows.push(btns.slice(i, i + 2));
+  if (isOwner) rows.unshift([Markup.button.callback('👑 অ্যাডমিন প্যানেল', 'admin_home')]);
   return Markup.inlineKeyboard(rows);
 }
 const backBtn = Markup.inlineKeyboard([[Markup.button.callback('⬅️ মূল মেনু', 'menu_home')]]);
@@ -174,22 +175,26 @@ export default {
         if (data === 'check_join') {
           if (await checkJoin(bot, settings, from.id)) {
             await registerUser(from);
-            return ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...mainMenu(isOwner) });
+            return ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...mainMenu(isOwner, settings) });
           }
-          return ctxBot.reply('❌ এখনো জয়েন করোনি! আগে চ্যানেলে জয়েন করে তারপর চাপ দাও।');
+          const g2 = joinGate(settings); return ctxBot.reply('❌ এখনো জয়েন করোনি! আগে চ্যানেলে জয়েন করে তারপর চাপ দাও।', g2.keyboard);
+        }
+        const featureOf = { menu_tutorials: 'tutorials', menu_giveaway: 'giveaway', menu_links: 'links', menu_contact: 'contact', menu_about: 'about' };
+        if (!isOwner && featureOf[data] && settings.features?.[featureOf[data]] === false) {
+          return ctxBot.reply('🔒 এই ফিচারটি এখন বন্ধ আছে।', backBtn);
         }
         if (data === 'menu_home') {
           await env.CONTACT_KV.delete(`${K.STATE}${chatId}`);
-          return ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...mainMenu(isOwner) });
+          return ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...mainMenu(isOwner, settings) });
         }
         if (data === 'menu_ai') {
           await env.CONTACT_KV.put(`${K.STATE}${chatId}`, 'ai');
-          return ctxBot.reply('🤖 <b>AI মোড চালু!</b>\nযেকোনো প্রশ্ন করো। মূল মেনুতে ফিরতে /menu লেখো।', { parse_mode: 'HTML' });
+          return ctxBot.reply('🤖 <b>AI মোড চালু!</b>\nযেকোনো প্রশ্ন করো।', { parse_mode: 'HTML', ...backBtn });
         }
         if (data === 'menu_contact') {
           if (isOwner) return ctxBot.reply('💡 তুমিই মালিক! ইউজারের মেসেজে Reply করলেই উত্তর যাবে।');
           await env.CONTACT_KV.put(`${K.STATE}${chatId}`, 'contact');
-          return ctxBot.reply('📩 <b>যোগাযোগ মোড</b>\n\nযা লিখবে তা সরাসরি Yasin Adnan-এর কাছে যাবে। মূল মেনুতে ফিরতে /menu লেখো।', { parse_mode: 'HTML' });
+          return ctxBot.reply('📩 <b>যোগাযোগ মোড</b>\n\nযা লিখবে তা সরাসরি Yasin Adnan-এর কাছে যাবে।', { parse_mode: 'HTML', ...backBtn });
         }
         if (data === 'menu_about') return ctxBot.reply(ABOUT_TEXT, { parse_mode: 'HTML', ...backBtn });
         if (data === 'menu_tutorials') {
@@ -251,6 +256,7 @@ export default {
                Markup.button.callback('🔗 লিংক যোগ', 'admin_add_link')],
               [Markup.button.callback('🎁 গিভওয়ে তৈরি', 'admin_new_gw'),
                Markup.button.callback('🏆 বিজয়ী বাছাই', 'admin_draw')],
+              [Markup.button.callback('🎛️ ফিচার নিয়ন্ত্রণ', 'admin_features')],
               [Markup.button.callback(settings.forceJoin ? '🚪 জয়েন শর্ত বন্ধ করো' : '🚪 জয়েন শর্ত চালু করো', 'admin_toggle_join'),
                Markup.button.callback('📢 চ্যানেল সেট করো', 'admin_set_channel')],
               [Markup.button.callback('⬅️ মূল মেনু', 'menu_home')],
@@ -267,6 +273,36 @@ export default {
             `📚 টিউটোরিয়াল: ${tuts.length}\n🔗 লিংক: ${links.length}\n🎁 চলমান গিভওয়ে: ${gws.filter(g => g.active).length}`,
             { parse_mode: 'HTML', ...backBtn });
         }
+        if (data === 'admin_features') {
+          const f = settings.features || {};
+          const row = (label, key) => [Markup.button.callback(`${f[key] === false ? '❌' : '✅'} ${label}`, `admin_feat_${key}`)];
+          return ctxBot.reply('🎛️ <b>ফিচার নিয়ন্ত্রণ</b>\nইউজার কোন ফিচার দেখতে পারবে ঠিক করো। চ্যাট ও AI সবসময় চালু থাকবে।',
+            { parse_mode: 'HTML', ...Markup.inlineKeyboard([
+              ...row('📚 টিউটোরিয়াল', 'tutorials'),
+              ...row('🎁 গিভওয়ে', 'giveaway'),
+              ...row('🔗 লিংকসমূহ', 'links'),
+              ...row('📩 যোগাযোগ', 'contact'),
+              ...row('ℹ️ আমার সম্পর্কে', 'about'),
+              [Markup.button.callback('⬅️ অ্যাডমিন প্যানেল', 'admin_home')],
+            ]) });
+        }
+        if (data.startsWith('admin_feat_')) {
+          const key = data.slice(11);
+          settings.features = settings.features || {};
+          settings.features[key] = settings.features[key] === false ? true : false;
+          await kvPut(env, K.SETTINGS, settings);
+          const f = settings.features;
+          const row = (label, k) => [Markup.button.callback(`${f[k] === false ? '❌' : '✅'} ${label}`, `admin_feat_${k}`)];
+          return ctxBot.reply('🎛️ <b>ফিচার নিয়ন্ত্রণ</b>\nইউজার কোন ফিচার দেখতে পারবে ঠিক করো। চ্যাট ও AI সবসময় চালু থাকবে।',
+            { parse_mode: 'HTML', ...Markup.inlineKeyboard([
+              ...row('📚 টিউটোরিয়াল', 'tutorials'),
+              ...row('🎁 গিভওয়ে', 'giveaway'),
+              ...row('🔗 লিংকসমূহ', 'links'),
+              ...row('📩 যোগাযোগ', 'contact'),
+              ...row('ℹ️ আমার সম্পর্কে', 'about'),
+              [Markup.button.callback('⬅️ অ্যাডমিন প্যানেল', 'admin_home')],
+            ]) });
+        }
         if (data === 'admin_toggle_join') {
           settings.forceJoin = !settings.forceJoin;
           await kvPut(env, K.SETTINGS, settings);
@@ -282,7 +318,7 @@ export default {
         };
         if (prompts[data]) {
           await env.CONTACT_KV.put(K.ADMIN_STATE, prompts[data][0]);
-          return ctxBot.reply(prompts[data][1], { parse_mode: 'HTML' });
+          return ctxBot.reply(prompts[data][1], { parse_mode: 'HTML', ...Markup.inlineKeyboard([[Markup.button.callback('⬅️ অ্যাডমিন প্যানেল', 'admin_home')]]) });
         }
         if (data === 'admin_draw') {
           const gws = await kvGet(env, K.GIVEAWAYS, []);
@@ -390,11 +426,11 @@ export default {
               { parse_mode: 'HTML' }).catch(() => {});
           }
           await env.CONTACT_KV.delete(`${K.STATE}${chatId}`);
-          return ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...mainMenu(isOwner) });
+          return ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...mainMenu(isOwner, settings) });
         }
         if (text === '/menu') {
           await env.CONTACT_KV.delete(`${K.STATE}${chatId}`);
-          return ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...mainMenu(isOwner) });
+          return ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...mainMenu(isOwner, settings) });
         }
         if (text === '/admin' && isOwner) {
           return ctxBot.reply('👑 অ্যাডমিন প্যানেল খুলতে নিচের বাটনে চাপ দাও 👇',
