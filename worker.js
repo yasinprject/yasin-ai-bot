@@ -56,10 +56,8 @@ function replyMenu(isOwner, settings) {
 
 function welcomeText(name, isOwner) {
   return isOwner
-    ? `👑 <b>স্বাগতম, Yasin Adnan!</b>\n\nতোমার হাব বট প্রস্তুত। নিচের মেনু থেকে সব পরিচালনা করো।`
-    : `🌟 <b>আসসালামু আলাইকুম, ${esc(name)}!</b>\n\n` +
-      `আমি <b>Yasin Adnan</b>-এর অফিসিয়াল বট — তার সব যোগাযোগ, টিউটোরিয়াল আর গিভওয়ের একমাত্র ঠিকানা।\n\n` +
-      `নিচের মেনু থেকে বেছে নাও 👇`;
+    ? `👑 <b>Yasin Adnan</b>`
+    : `🌟 <b>আসসালামু আলাইকুম, ${esc(name)}!</b>\nYasin Adnan-এর অফিসিয়াল বট। মেনু থেকে বেছে নাও 👇`;
 }
 
 const ABOUT_TEXT =
@@ -227,12 +225,12 @@ export default {
         }
         if (data === 'menu_ai') {
           await env.CONTACT_KV.put(`${K.STATE}${chatId}`, 'ai');
-          return ctxBot.reply('🤖 <b>AI মোড চালু!</b>\nযেকোনো প্রশ্ন করো।', { parse_mode: 'HTML', ...backBtn });
+          return ctxBot.reply('🤖 প্রশ্ন করো।', { parse_mode: 'HTML', ...backBtn });
         }
         if (data === 'menu_contact') {
           if (isOwner) return ctxBot.reply('💡 তুমিই মালিক! ইউজারের মেসেজে Reply করলেই উত্তর যাবে।', backBtn);
           await env.CONTACT_KV.put(`${K.STATE}${chatId}`, 'contact');
-          return ctxBot.reply('📩 <b>যোগাযোগ মোড</b>\n\nযা লিখবে তা সরাসরি Yasin Adnan-এর কাছে যাবে।', { parse_mode: 'HTML', ...backBtn });
+          return ctxBot.reply('📩 মেসেজ লেখো, Yasin-এর কাছে যাবে।', { parse_mode: 'HTML', ...backBtn });
         }
         if (data === 'menu_about') return ctxBot.reply(ABOUT_TEXT, { parse_mode: 'HTML', ...backBtn });
         if (data === 'menu_tutorials') {
@@ -296,7 +294,7 @@ export default {
         if (data === 'admin_features') {
           const f = settings.features || {};
           const row = (label, key) => [Markup.button.callback(`${f[key] === false ? '❌' : '✅'} ${label}`, `admin_feat_${key}`)];
-          return ctxBot.reply('🎛️ <b>ফিচার নিয়ন্ত্রণ</b>\nইউজার কোন ফিচার দেখতে পারবে ঠিক করো। চ্যাট ও AI সবসময় চালু থাকবে।',
+          return ctxBot.reply('🎛️ <b>ফিচার নিয়ন্ত্রণ</b>',
             { parse_mode: 'HTML', ...Markup.inlineKeyboard([
               ...row('📚 টিউটোরিয়াল', 'tutorials'),
               ...row('🎁 গিভওয়ে', 'giveaway'),
@@ -313,7 +311,7 @@ export default {
           await kvPut(env, K.SETTINGS, settings);
           const f = settings.features;
           const row = (label, k) => [Markup.button.callback(`${f[k] === false ? '❌' : '✅'} ${label}`, `admin_feat_${k}`)];
-          return ctxBot.reply('🎛️ <b>ফিচার নিয়ন্ত্রণ</b>\nইউজার কোন ফিচার দেখতে পারবে ঠিক করো। চ্যাট ও AI সবসময় চালু থাকবে।',
+          return ctxBot.reply('🎛️ <b>ফিচার নিয়ন্ত্রণ</b>',
             { parse_mode: 'HTML', ...Markup.inlineKeyboard([
               ...row('📚 টিউটোরিয়াল', 'tutorials'),
               ...row('🎁 গিভওয়ে', 'giveaway'),
@@ -330,11 +328,11 @@ export default {
             (settings.forceJoin && !settings.channel ? '\n⚠️ আগে চ্যানেল সেট করো, নাহলে শর্ত কাজ করবে না।' : ''), backBtn);
         }
         const prompts = {
-          admin_broadcast: ['broadcast', '📢 ব্রডকাস্ট মেসেজটি লেখো — সব ইউজারের কাছে যাবে।'],
+          admin_broadcast: ['broadcast', '📢 ব্রডকাস্ট মেসেজ লেখো।'],
           admin_add_tut: ['add_tut', '📚 টিউটোরিয়াল পাঠাও এই ফরম্যাটে:\n<code>শিরোনাম | লিংক</code>'],
           admin_add_link: ['add_link', '🔗 লিংক পাঠাও এই ফরম্যাটে:\n<code>নাম | লিংক</code>'],
-          admin_new_gw: ['new_gw', '🎁 গিভওয়ের শিরোনাম লেখো (যেমন: ঈদ স্পেশাল গিভওয়ে — ৫০০ টাকা)।'],
-          admin_set_channel: ['set_channel', '📢 চ্যানেলের ইউজারনেম লেখো (যেমন: @mychannel)।\n⚠️ বটটিকে সেই চ্যানেলের অ্যাডমিন করতে হবে।'],
+          admin_new_gw: ['new_gw', '🎁 গিভওয়ের শিরোনাম লেখো।'],
+          admin_set_channel: ['set_channel', '📢 চ্যানেলের ইউজারনেম লেখো (@mychannel)। বটকে চ্যানেলের অ্যাডমিন করতে হবে।'],
         };
         if (prompts[data]) {
           await env.CONTACT_KV.put(K.ADMIN_STATE, prompts[data][0]);
@@ -391,7 +389,8 @@ export default {
 
         if (isOwner && text) {
           const aState = await env.CONTACT_KV.get(K.ADMIN_STATE);
-          if (aState && !text.startsWith('/')) {
+          const kbTexts = ['👑 অ্যাডমিন প্যানেল','🤖 AI','📚 টিউটোরিয়াল','🎁 গিভওয়ে','🔗 লিংকসমূহ','📩 যোগাযোগ','ℹ️ আমার সম্পর্কে'];
+          if (aState && !text.startsWith('/') && !kbTexts.includes(text)) {
             await env.CONTACT_KV.delete(K.ADMIN_STATE);
             if (aState === 'broadcast') {
               const users = await kvGet(env, K.USERS, {});
@@ -419,7 +418,11 @@ export default {
               return ctxBot.reply(`🎁 গিভওয়ে চালু হয়েছে: <b>${esc(text)}</b>`, { parse_mode: 'HTML', ...backBtn });
             }
             if (aState === 'set_channel') {
-              settings.channel = text.replace('@', '').trim();
+              const uname = text.replace('@', '').trim();
+              if (!/^[A-Za-z0-9_]{5,}$/.test(uname)) {
+                return ctxBot.reply('❌ এটা সঠিক চ্যানেল ইউজারনেম না। শুধু ইংরেজি অক্ষর, সংখ্যা আর _ থাকবে (যেমন: @mychannel)। আবার চেষ্টা করো।', backBtn);
+              }
+              settings.channel = uname;
               await kvPut(env, K.SETTINGS, settings);
               return ctxBot.reply(`📢 চ্যানেল সেট হয়েছে: @${esc(settings.channel)}\nমনে রেখো, বটকে চ্যানেলের অ্যাডমিন করতে হবে।`, backBtn);
             }
@@ -473,13 +476,13 @@ export default {
           // reuse: directly handle common ones
           if (kbMap[text] === 'menu_ai') {
             await env.CONTACT_KV.put(`${K.STATE}${chatId}`, 'ai');
-            return ctxBot.reply('🤖 <b>AI মোড চালু!</b>\nযেকোনো প্রশ্ন করো।', { parse_mode: 'HTML', ...backBtn });
+            return ctxBot.reply('🤖 প্রশ্ন করো।', { parse_mode: 'HTML', ...backBtn });
           }
           if (kbMap[text] === 'admin_home' && isOwner) return sendAdminPanel(ctxBot);
           if (kbMap[text] === 'menu_about') return ctxBot.reply(ABOUT_TEXT, { parse_mode: 'HTML', ...backBtn });
           if (kbMap[text] === 'menu_contact' && !isOwner) {
             await env.CONTACT_KV.put(`${K.STATE}${chatId}`, 'contact');
-            return ctxBot.reply('📩 <b>যোগাযোগ মোড</b>\n\nযা লিখবে তা সরাসরি Yasin Adnan-এর কাছে যাবে।', { parse_mode: 'HTML', ...backBtn });
+            return ctxBot.reply('📩 মেসেজ লেখো, Yasin-এর কাছে যাবে।', { parse_mode: 'HTML', ...backBtn });
           }
           if (kbMap[text] === 'menu_tutorials') {
             const tuts = await kvGet(env, K.TUTORIALS, []);
