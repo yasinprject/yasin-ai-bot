@@ -41,7 +41,7 @@ function mainMenu(isOwner, settings) {
 const backBtn = Markup.inlineKeyboard([[Markup.button.callback('⬅️ মূল মেনু', 'menu_home')]]);
 
 function replyMenu(isOwner, settings) {
-  if (isOwner) return Markup.keyboard([['👑 অ্যাডমিন প্যানেল', '🤖 AI']]).resize().persistent();
+  if (isOwner) return Markup.keyboard([['👑 অ্যাডমিন প্যানেল', '🤖 AI']]).resize();
   const f = settings?.features || {};
   const btns = ['🤖 AI'];
   if (f.tutorials !== false) btns.push('📚 টিউটোরিয়াল');
@@ -51,7 +51,7 @@ function replyMenu(isOwner, settings) {
   if (f.about !== false) btns.push('ℹ️ আমার সম্পর্কে');
   const rows = [];
   for (let i = 0; i < btns.length; i += 2) rows.push(btns.slice(i, i + 2));
-  return Markup.keyboard(rows).resize().persistent();
+  return Markup.keyboard(rows).resize();
 }
 
 function welcomeText(name, isOwner) {
@@ -445,13 +445,15 @@ export default {
               { parse_mode: 'HTML' }).catch(() => {});
           }
           await env.CONTACT_KV.delete(`${K.STATE}${chatId}`);
-          await ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...replyMenu(isOwner, settings) });
-          return ctxBot.reply('👇', mainMenu(isOwner, settings));
+          const w = await ctxBot.telegram.sendMessage(chatId, welcomeText(getDisplayName(from), isOwner),
+            { parse_mode: 'HTML', ...replyMenu(isOwner, settings) });
+          return w;
         }
         if (text === '/menu') {
           await env.CONTACT_KV.delete(`${K.STATE}${chatId}`);
-          await ctxBot.reply(welcomeText(getDisplayName(from), isOwner), { parse_mode: 'HTML', ...replyMenu(isOwner, settings) });
-          return ctxBot.reply('👇', mainMenu(isOwner, settings));
+          const w = await ctxBot.telegram.sendMessage(chatId, welcomeText(getDisplayName(from), isOwner),
+            { parse_mode: 'HTML', ...replyMenu(isOwner, settings) });
+          return w;
         }
         if (text === '/admin' && isOwner) {
           return ctxBot.reply('👑 অ্যাডমিন প্যানেল খুলতে নিচের বাটনে চাপ দাও 👇',
